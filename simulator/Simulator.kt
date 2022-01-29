@@ -434,10 +434,12 @@ open class Simulator(
         if (this.settings.alignedAddress && addr % MemSize.BYTE.size != 0) {
             throw AlignmentError("Address: '" + Renderer.toHex(addr) + "' is not BYTE aligned!")
         }
-        this.isValidAccess(addr, MemSize.BYTE.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
-        state.cache.read(Address(addr, MemSize.BYTE))
-        postInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.BYTE.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
+            state.cache.read(Address(addr, MemSize.BYTE))
+            postInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
+        }
         return this.loadByte(addr)
     }
 
@@ -446,10 +448,12 @@ open class Simulator(
         if (this.settings.alignedAddress && addr % MemSize.HALF.size != 0) {
             throw AlignmentError("Address: '" + Renderer.toHex(addr) + "' is not HALF WORD aligned!")
         }
-        this.isValidAccess(addr, MemSize.HALF.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
-        state.cache.read(Address(addr, MemSize.HALF))
-        postInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.HALF.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
+            state.cache.read(Address(addr, MemSize.HALF))
+            postInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
+        }
         return this.loadHalfWord(addr)
     }
 
@@ -458,10 +462,12 @@ open class Simulator(
         if (this.settings.alignedAddress && addr % MemSize.WORD.size != 0) {
             throw AlignmentError("Address: '" + Renderer.toHex(addr) + "' is not WORD aligned!")
         }
-        this.isValidAccess(addr, MemSize.WORD.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
-        state.cache.read(Address(addr, MemSize.WORD))
-        postInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.WORD.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
+            state.cache.read(Address(addr, MemSize.WORD))
+            postInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
+        }
         return this.loadWord(addr)
     }
 
@@ -470,10 +476,12 @@ open class Simulator(
         if (this.settings.alignedAddress && addr % MemSize.LONG.size != 0) {
             throw AlignmentError("Address: '" + Renderer.toHex(addr) + "' is not LONG aligned!")
         }
-        this.isValidAccess(addr, MemSize.LONG.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
-        state.cache.read(Address(addr, MemSize.LONG))
-        postInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.LONG.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
+            state.cache.read(Address(addr, MemSize.LONG))
+            postInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
+        }
         return this.loadLong(addr)
     }
 
@@ -491,11 +499,16 @@ open class Simulator(
         if (!this.settings.mutableText && addr in (MemorySegments.TEXT_BEGIN + 1 - MemSize.BYTE.size)..state.getMaxPC().toInt()) {
             throw StoreError("You are attempting to edit the text of the program though the program is set to immutable at address " + Renderer.toHex(addr) + "!")
         }
-        this.isValidAccess(addr, MemSize.BYTE.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
-        state.cache.write(Address(addr, MemSize.BYTE))
-        this.storeByte(addr, value)
-        postInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.BYTE.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
+            state.cache.write(Address(addr, MemSize.BYTE))
+            this.storeByte(addr, value)
+            postInstruction.add(CacheDiff(Address(addr, MemSize.BYTE)))
+        }
+        else {
+            this.storeByte(addr, value)
+        }
     }
 
     fun storeHalfWord(addr: Number, value: Number) {
@@ -511,11 +524,16 @@ open class Simulator(
         if (!this.settings.mutableText && addr in (MemorySegments.TEXT_BEGIN + 1 - MemSize.HALF.size)..state.getMaxPC().toInt()) {
             throw StoreError("You are attempting to edit the text of the program though the program is set to immutable at address " + Renderer.toHex(addr) + "!")
         }
-        this.isValidAccess(addr, MemSize.HALF.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
-        state.cache.write(Address(addr, MemSize.HALF))
-        this.storeHalfWord(addr, value)
-        postInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.HALF.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
+            state.cache.write(Address(addr, MemSize.HALF))
+            this.storeHalfWord(addr, value)
+            postInstruction.add(CacheDiff(Address(addr, MemSize.HALF)))
+        }
+        else {
+            this.storeHalfWord(addr, value)
+        }            
     }
 
     fun storeWord(addr: Number, value: Number) {
@@ -531,11 +549,16 @@ open class Simulator(
         if (!this.settings.mutableText && addr in (MemorySegments.TEXT_BEGIN + 1 - MemSize.WORD.size)..state.getMaxPC().toInt()) {
             throw StoreError("You are attempting to edit the text of the program though the program is set to immutable at address " + Renderer.toHex(addr) + "!")
         }
-        this.isValidAccess(addr, MemSize.WORD.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
-        state.cache.write(Address(addr, MemSize.WORD))
-        this.storeWord(addr, value)
-        postInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.WORD.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
+            state.cache.write(Address(addr, MemSize.WORD))
+            this.storeWord(addr, value)
+            postInstruction.add(CacheDiff(Address(addr, MemSize.WORD)))
+        }
+        else {
+            this.storeWord(addr, value)
+        }  
     }
 
     fun storeLong(addr: Number, value: Number) {
@@ -551,11 +574,16 @@ open class Simulator(
         if (!this.settings.mutableText && addr in (MemorySegments.TEXT_BEGIN + 1 - MemSize.WORD.size)..state.getMaxPC().toInt()) {
             throw StoreError("You are attempting to edit the text of the program though the program is set to immutable at address " + Renderer.toHex(addr) + "!")
         }
-        this.isValidAccess(addr, MemSize.LONG.size)
-        preInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
-        state.cache.write(Address(addr, MemSize.LONG))
-        this.storeLong(addr, value)
-        postInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
+        if(state.mem.isCachable(addr)) {
+            this.isValidAccess(addr, MemSize.LONG.size)
+            preInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
+            state.cache.write(Address(addr, MemSize.LONG))
+            this.storeLong(addr, value)
+            postInstruction.add(CacheDiff(Address(addr, MemSize.LONG)))
+        }
+        else {
+            this.storeLong(addr, value)
+        }  
     }
 
     fun storeTextOverrideCheck(addr: Number, value: Number, size: MemSize) {
