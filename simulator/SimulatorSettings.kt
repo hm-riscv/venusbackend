@@ -12,5 +12,6 @@ data class SimulatorSettings(
     var ASLR: Boolean = false,
     var NX_bit: Boolean = false,
     var allowAccessBtnStackHeap: Boolean = false,
+    var supportMemoryMappedIO: Boolean = false,
     var max_histroy: Int = -1
 )
