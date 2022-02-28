@@ -1,4 +1,4 @@
- package venusbackend.riscv.insts.integer.base.i.ecall
+package venusbackend.riscv.insts.integer.base.i.ecall
 
 import venus.Renderer
 import venusbackend.*
@@ -16,6 +16,7 @@ import venusbackend.riscv.insts.dsl.parsers.DoNothingParser
 import venusbackend.riscv.MemorySegments
 import venusbackend.simulator.FilesHandler
 import venusbackend.simulator.Simulator
+import venusbackend.simulator.SpecialRegisters
 import kotlin.js.JSON
 import kotlin.js.Json
 import kotlin.js.json
@@ -30,6 +31,7 @@ val ecall = Instruction(
         impl16 = NoImplementation,
         impl32 = RawImplementation { mcode, sim ->
             val whichCall = sim.getReg(Registers.a0)
+            var handlerFound = true
             when (whichCall) {
                 1 -> printInteger(sim)
                 4 -> printString(sim)
@@ -48,19 +50,34 @@ val ecall = Instruction(
                 34 -> printHex(sim)
                 0x3CC -> clib(sim)
                 else -> {
-                    if (sim.hasEcallReceiver()) {
-                        sendECallJson(whichCall.toInt(), sim)
-                    } else {
-                        Renderer.printConsole("Invalid ecall $whichCall")
-                    }
+                    handlerFound = false
                 }
             }
-            if (!(whichCall == 10 || whichCall == 17)) {
+            
+            if (sim.hasEcallReceiver()) {
+                handlerFound = handlerFound || sendECallJson(whichCall.toInt(), sim)
+            } 
+
+            if ( forwardEcallToAsmCode(whichCall.toInt()) ) {
+                handlerFound = true			            
+                sim.setSReg(SpecialRegisters.MCAUSE.address, 11) // Environment call from M-mode
+                sim.handleMachineException()
+            }
+            
+            if(!handlerFound) {
+                Renderer.printConsole("\nError, invalid ecall id: $whichCall\n")
+                // exit with error code -1
+                sim.setPC(MemorySegments.STATIC_BEGIN)
+                sim.exitcode = -1
+            }  
+
+            if (!(whichCall == 10 || whichCall == 17 || forwardEcallToAsmCode(whichCall.toInt()) || !handlerFound)) {
                 sim.incrementPC(mcode.length)
             }
         },
         impl64 = RawImplementation { mcode, sim ->
             val whichCall = sim.getReg(10).toLong()
+            var handlerFound = true
             when (whichCall) {
                 1L -> printInteger(sim)
                 4L -> printString(sim)
@@ -78,20 +95,34 @@ val ecall = Instruction(
                 20L -> ferror(sim)
                 34L -> printHex(sim)
                 else -> {
-                    if (sim.hasEcallReceiver()) {
-                        sendECallJson(whichCall.toInt(), sim)
-                    } else {
-                        Renderer.printConsole("Invalid ecall $whichCall")
-                    }
+                    handlerFound = false
                 }
             }
-            sendECallJson(whichCall.toInt(), sim)
-            if (!(whichCall == 10L || whichCall == 17L)) {
+            
+            if (sim.hasEcallReceiver()) {
+                handlerFound = handlerFound || sendECallJson(whichCall.toInt(), sim)
+            } 
+
+            if ( forwardEcallToAsmCode(whichCall.toInt()) ) {
+                handlerFound = true			            
+                sim.setSReg(SpecialRegisters.MCAUSE.address, 11) // Environment call from M-mode
+                sim.handleMachineException()
+            }
+            
+            if(!handlerFound) {
+                Renderer.printConsole("\nError, invalid ecall id: $whichCall\n")
+                // exit with error code -1
+                sim.setPC(MemorySegments.STATIC_BEGIN)
+                sim.exitcode = -1
+            } 
+
+            if (!(whichCall == 10L || whichCall == 17L  || forwardEcallToAsmCode(whichCall.toInt()) || !handlerFound)) {
                 sim.incrementPC(mcode.length)
             }
         },
         impl128 = RawImplementation { mcode, sim ->
             val whichCall = sim.getReg(10).toQuadWord()
+            var handlerFound = true
             when (whichCall) {
                 QuadWord(1) -> printInteger(sim)
                 QuadWord(4) -> printString(sim)
@@ -109,15 +140,28 @@ val ecall = Instruction(
                 QuadWord(20) -> ferror(sim)
                 QuadWord(34) -> printHex(sim)
                 else -> {
-                    if (sim.hasEcallReceiver()) {
-                        sendECallJson(whichCall.toInt(), sim)
-                    } else {
-                        Renderer.printConsole("Invalid ecall $whichCall")
-                    }
+                    handlerFound = false
                 }
             }
-            sendECallJson(whichCall.toInt(), sim)
-            if (!(whichCall == QuadWord(10) || whichCall == QuadWord(17))) {
+            
+            if (sim.hasEcallReceiver()) {
+                handlerFound = handlerFound || sendECallJson(whichCall.toInt(), sim)
+            } 
+
+            if ( forwardEcallToAsmCode(whichCall.toInt()) ) {
+                handlerFound = true			            
+                sim.setSReg(SpecialRegisters.MCAUSE.address, 11) // Environment call from M-mode
+                sim.handleMachineException()
+            }
+            
+            if(!handlerFound) {
+                Renderer.printConsole("\nError, invalid ecall id: $whichCall\n")
+                // exit with error code -1
+                sim.setPC(MemorySegments.STATIC_BEGIN)
+                sim.exitcode = -1
+            }            
+            
+            if (!(whichCall == QuadWord(10) || whichCall == QuadWord(17) || forwardEcallToAsmCode(whichCall.toInt()) || !handlerFound)) {
                 sim.incrementPC(mcode.length)
             }
         },
@@ -142,7 +186,14 @@ enum class Syscall(val syscall: Int) {
     PRINT_HEX(34)
 }
 
-private fun sendECallJson(id: Int, sim: Simulator) {
+private fun forwardEcallToAsmCode(id: Int): Boolean {
+    /*
+        TODO: create configuration for this range (do not hardcode it here!)
+     */
+     return ((id >= 0x200) && (id < 0x300))
+}
+
+private fun sendECallJson(id: Int, sim: Simulator): Boolean {
     val jsonstr = sim.sendECallJson(createJson(id, getParamsJson(id, sim)))
     if (jsonstr != null) {
         val jsonobj: Json = JSON.parse(jsonstr)
@@ -152,6 +203,17 @@ private fun sendECallJson(id: Int, sim: Simulator) {
 
         if (a0 is Int) sim.setReg(10, a0)
         if (a1 is Int) sim.setReg(11, a1)
+
+        val handlerFound: Any? = jsonobj.get("handlerFound")
+        if (handlerFound is Boolean) {
+            return handlerFound
+        }
+        else {
+            return false
+        }
+    }
+    else {
+        return false
     }
 }
 
@@ -354,8 +416,8 @@ private fun exitWithCode(sim: Simulator) {
     sim.setPC(MemorySegments.STATIC_BEGIN)
     val retVal = sim.getReg(11)
     sim.exitcode = retVal.toInt()
-    sim.ecallMsg = "\nExited with error code $retVal"
-    Renderer.printConsole("\nExited with error code $retVal\n")
+    //sim.ecallMsg = "\nExited with error code $retVal\n"
+    //Renderer.printConsole("\nExited with error code $retVal\n")
 }
 
 private fun memdump(sim: Simulator) {
