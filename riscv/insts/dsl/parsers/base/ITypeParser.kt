@@ -18,12 +18,6 @@ object ITypeParser : InstructionParser {
     override operator fun invoke(prog: Program, mcode: MachineCode, args: List<String>, dbg: DebugInfo) {
         checkArgsLength(args.size, 3, dbg)
 
-        val real_line = dbg.line.split(Regex("#")).firstOrNull()
-        // Do not need to check of other paren because the lexer will ensure no mismatch.
-        if (real_line != null && real_line.contains(Regex("[(]"))) {
-            throw AssemblerError("I-Type Instructions should not be in Displaced Notation!", dbg)
-        }
-
         mcode[InstructionField.RD] = regNameToNumber(args[0], dbg = dbg)
         mcode[InstructionField.RS1] = regNameToNumber(args[1], dbg = dbg)
         if (isNumeral(args[2])) {
