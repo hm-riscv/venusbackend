@@ -570,8 +570,7 @@ open class Simulator(
             return ebreak
         }
 //        return ebreak || breakpoints[inst]
-        val isEbreak = Instruction[getNextInstruction()].name == "ebreak"
-        return (ebreak && !breakpoints.contains(location.toInt() - 4)) || (breakpoints.contains(location.toInt()) && !isEbreak)
+        return (ebreak && !breakpoints.contains(location.toInt() - 4)) || (breakpoints.contains(location.toInt()) && Instruction[getNextInstruction()].name != "ebreak")
 //        return ebreak xor breakpoints.contains(location.toInt() - 4)
     }
 
